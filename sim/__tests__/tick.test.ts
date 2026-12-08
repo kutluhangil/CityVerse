@@ -174,4 +174,32 @@ describe('stepSimulation & goals (B1, B8, B13)', () => {
 
     expect(nearRes.nextStats.happiness).toBeLessThan(farRes.nextStats.happiness);
   });
+
+  it('emits Turkish weather and mood news when locale is tr', () => {
+    const grid = createEmptyGrid();
+    grid[7][7].buildingType = BuildingType.Road;
+
+    const weatherRes = stepSimulation({
+      grid,
+      stats: baseStats({ weather: 'sunny', happiness: 50 }),
+      globalTime: INITIAL_GLOBAL_TIME,
+      weatherTicks: 60,
+      currentGoal: null,
+      rng: () => 0.99,
+      locale: 'tr',
+    });
+    expect(weatherRes.nextStats.weather).toBe('rainy');
+    expect(weatherRes.events.some((e) => e.text.includes('Vatandaş:'))).toBe(true);
+
+    const moodRes = stepSimulation({
+      grid,
+      stats: baseStats({ weather: 'sunny', happiness: 90 }),
+      globalTime: INITIAL_GLOBAL_TIME,
+      weatherTicks: 0,
+      currentGoal: null,
+      rng: () => 0.6,
+      locale: 'tr',
+    });
+    expect(moodRes.events.some((e) => e.text.includes('kasvetli'))).toBe(true);
+  });
 });

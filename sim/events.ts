@@ -1,7 +1,13 @@
 import { BUILDINGS } from '../constants';
 import { buildEventHeadline } from '../services/newsTemplates';
-import { getQuadrantLabel } from './advisorAnalysis';
 import { ActiveCityEvent, BuildingType, CityStats, Grid, NewsItem } from '../types';
+import {
+  getEventCopy,
+  getFirePreventedText,
+  loadLocale,
+  Locale,
+} from '../utils/i18n';
+import { getQuadrantLabel } from './advisorAnalysis';
 
 export const MIN_EVENT_COOLDOWN_TICKS = 14;
 export const FESTIVAL_COMMERCIAL_MULT = 1.25;
@@ -21,6 +27,7 @@ export interface EventStepInput {
   disconnectedTiles: Set<string>;
   rng?: () => number;
   now?: number;
+  locale?: Locale;
 }
 
 export interface EventStepResult {
@@ -44,6 +51,7 @@ export const stepCityEvent = ({
   disconnectedTiles,
   rng = Math.random,
   now = Date.now(),
+  locale = loadLocale(),
 }: EventStepInput): EventStepResult => {
   const current = stats.activeEvent ?? null;
 
@@ -57,7 +65,7 @@ export const stepCityEvent = ({
         nextEvent: null,
         nextEventTicks: 0,
         damagedTile: null,
-        eventNews: [buildEventHeadline(current, hint, 'end', rng)],
+        eventNews: [buildEventHeadline(current, hint, 'end', rng, locale)],
       };
     }
     return {
@@ -139,18 +147,19 @@ export const stepCityEvent = ({
         eventNews: [
           {
             id: `${now}.${Math.floor(rng() * 1e6)}`,
-            text: `Fire Station crew quickly doused a stove spark in ${hint}!`,
+            text: getFirePreventedText(hint, locale),
             type: 'positive',
           },
         ],
       };
     }
 
+    const copy = getEventCopy('fire', hint, locale);
     const evt: ActiveCityEvent = {
       id: `${now}.fire`,
       type: 'fire',
-      title: 'Structural Fire',
-      description: `Fire damaged a block in ${hint}. Inspect or Upgrade tool to repair.`,
+      title: copy.title,
+      description: copy.description,
       ticksRemaining: 6,
       totalTicks: 6,
       affectedTile: target,
@@ -159,16 +168,17 @@ export const stepCityEvent = ({
       nextEvent: evt,
       nextEventTicks: 0,
       damagedTile: target,
-      eventNews: [buildEventHeadline(evt, hint, 'start', rng)],
+      eventNews: [buildEventHeadline(evt, hint, 'start', rng, locale)],
     };
   }
 
   if (chosen === 'festival') {
+    const copy = getEventCopy('festival', 'central downtown', locale);
     const evt: ActiveCityEvent = {
       id: `${now}.festival`,
       type: 'festival',
-      title: 'Lantern Festival',
-      description: '+25% Commercial trade and +12 Joy while crowds celebrate.',
+      title: copy.title,
+      description: copy.description,
       ticksRemaining: 8,
       totalTicks: 8,
     };
@@ -176,15 +186,16 @@ export const stepCityEvent = ({
       nextEvent: evt,
       nextEventTicks: 0,
       damagedTile: null,
-      eventNews: [buildEventHeadline(evt, 'central downtown', 'start', rng)],
+      eventNews: [buildEventHeadline(evt, 'central downtown', 'start', rng, locale)],
     };
   }
 
+  const copy = getEventCopy('strike', 'central downtown', locale);
   const evt: ActiveCityEvent = {
     id: `${now}.strike`,
     type: 'strike',
-    title: 'Industry Strike',
-    description: '-40% Industrial output and -6 Joy until shifts settle.',
+    title: copy.title,
+    description: copy.description,
     ticksRemaining: 7,
     totalTicks: 7,
   };
@@ -192,6 +203,6 @@ export const stepCityEvent = ({
     nextEvent: evt,
     nextEventTicks: 0,
     damagedTile: null,
-    eventNews: [buildEventHeadline(evt, 'central downtown', 'start', rng)],
+    eventNews: [buildEventHeadline(evt, 'central downtown', 'start', rng, locale)],
   };
 };

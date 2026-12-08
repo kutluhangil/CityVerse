@@ -24,3 +24,7 @@ playwright-report
 *.njsproj
 *.sln
 *.sw?
+deploy/tunnel.env
+deploy/.env
+
+.vitest/

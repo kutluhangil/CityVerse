@@ -29,6 +29,7 @@ import {
 } from './events';
 import { evaluateMilestoneTier, MILESTONES } from './milestones';
 import { computeServiceCoverage } from './services';
+import { getTickNewsText, loadLocale, Locale } from '../utils/i18n';
 
 export const TICKS_PER_DAY = 24;
 export const GLOBAL_TIME_STEP = (Math.PI * 2) / TICKS_PER_DAY;
@@ -68,6 +69,7 @@ export interface TickInput {
   currentGoal: CityGoal | null;
   rng?: () => number;
   now?: number;
+  locale?: Locale;
 }
 
 export interface TickResult {
@@ -91,6 +93,7 @@ export const stepSimulation = (input: TickInput): TickResult => {
     currentGoal,
     rng = Math.random,
     now = Date.now(),
+    locale = loadLocale(),
   } = input;
 
   const connectivity = computeRoadConnectivity(grid);
@@ -186,19 +189,19 @@ export const stepSimulation = (input: TickInput): TickResult => {
       if (newWeather === 'rainy' && rng() > 0.3) {
         events.push({
           id: `${now}.${Math.floor(rng() * 1e6)}`,
-          text: "Citizen: 'Make sure to bring an umbrella today!'",
+          text: getTickNewsText('weatherRainy', locale),
           type: 'neutral',
         });
       } else if (newWeather === 'snowy' && rng() > 0.3) {
         events.push({
           id: `${now}.${Math.floor(rng() * 1e6)}`,
-          text: "Citizen: 'The snow is beautiful, but the roads are slippery.'",
+          text: getTickNewsText('weatherSnowy', locale),
           type: 'neutral',
         });
       } else if (newWeather === 'sunny' && stats.weather !== 'sunny') {
         events.push({
           id: `${now}.${Math.floor(rng() * 1e6)}`,
-          text: "Citizen: 'Finally, some clear skies!'",
+          text: getTickNewsText('weatherSunny', locale),
           type: 'positive',
         });
       }
@@ -236,6 +239,7 @@ export const stepSimulation = (input: TickInput): TickResult => {
     disconnectedTiles: connectivity.disconnectedTiles,
     rng,
     now,
+    locale,
   });
   events.push(...eventRes.eventNews);
   const activeEvent = eventRes.nextEvent;
@@ -328,13 +332,13 @@ export const stepSimulation = (input: TickInput): TickResult => {
     if (targetHappiness < currentHap - 10 && rng() > 0.5) {
       events.push({
         id: `${now}.${Math.floor(rng() * 1e6)}`,
-        text: "Citizen: 'The city feels so bleak lately...'",
+        text: getTickNewsText('moodBleak', locale),
         type: 'negative',
       });
     } else if (targetHappiness > currentHap + 10 && rng() > 0.5) {
       events.push({
         id: `${now}.${Math.floor(rng() * 1e6)}`,
-        text: "Citizen: 'Things are really looking up around here!'",
+        text: getTickNewsText('moodBright', locale),
         type: 'positive',
       });
     }
@@ -359,6 +363,7 @@ export const stepSimulation = (input: TickInput): TickResult => {
         milestoneDef.name,
         { day: nextDay, population: newPop, money: nextMoney },
         rng,
+        locale,
       ),
     );
   }

@@ -127,4 +127,42 @@ describe('rule-based Advisor 2.0 spatial analysis, chains & news', () => {
     const item = generateNewsEvent(baseStats(), grid, [], () => 0);
     expect(item.text.length).toBeGreaterThan(10);
   });
+
+  it('generates localized Turkish advisor goals and news without breaking default English behavior', () => {
+    const grid = createEmptyGrid();
+    for (let x = 7; x <= 12; x++) grid[7][x].buildingType = BuildingType.Road;
+    for (let y = 2; y <= 7; y++) grid[y][12].buildingType = BuildingType.Road;
+    grid[2][11].buildingType = BuildingType.Residential;
+
+    const trGoal = generateCityGoal(
+      baseStats(),
+      grid,
+      createInitialAdvisorHistory(),
+      () => 0,
+      'tr',
+    );
+    expect(trGoal.description).toContain('kuzeydoğu');
+
+    let stats = baseStats();
+    let history = createInitialAdvisorHistory();
+    const seenTr = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const g = generateCityGoal(stats, grid, history, () => (i % 5) / 5, 'tr');
+      expect(seenTr.has(g.description)).toBe(false);
+      seenTr.add(g.description);
+      history = recordGoalInHistory(history, g, true);
+      stats = baseStats({
+        day: stats.day + 1,
+        population: stats.population + 5,
+        money: stats.money + 100,
+      });
+    }
+    expect(seenTr.size).toBe(40);
+
+    const trNewsFallback = generateNewsEvent(baseStats(), undefined, [], () => 0, 'tr');
+    expect(trNewsFallback.text).toContain('Gün');
+
+    const trNewsGrid = generateNewsEvent(baseStats(), grid, [], () => 0, 'tr');
+    expect(trNewsGrid.text).toContain('kuzeydoğu');
+  });
 });

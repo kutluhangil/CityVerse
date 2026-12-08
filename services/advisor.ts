@@ -11,6 +11,14 @@ import {
   Grid,
   NewsItem,
 } from '../types';
+import {
+  AdvisorCategory,
+  formatAdvisorDirective,
+  getAdvisorTemplates,
+  getFallbackNewsPool,
+  loadLocale,
+  Locale,
+} from '../utils/i18n';
 import { buildAmbientHeadline, pickUniqueTemplate } from './newsTemplates';
 
 export const createInitialAdvisorHistory = (): AdvisorHistory => ({
@@ -36,7 +44,7 @@ export const recordGoalInHistory = (
 };
 
 interface GoalCandidate {
-  category: string;
+  category: AdvisorCategory;
   priority: number;
   targetType: CityGoal['targetType'];
   targetValue: number;
@@ -53,6 +61,7 @@ const buildCandidates = (
   stats: CityStats,
   analysis: CityGridAnalysis,
   chainStep: number,
+  locale: Locale,
 ): GoalCandidate[] => {
   const completedCount = Math.max(0, chainStep - 1);
   const scaleFactor = 1 + completedCount * 0.15;
@@ -77,14 +86,7 @@ const buildCandidates = (
       targetValue: 0,
       reward: Math.round(280 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Damaged buildings in ${loc} sit offline. Send repair crews right away.`,
-        `Fire scars in ${loc} weigh on morale — inspect and restore the block.`,
-        `Restore damaged structures in ${loc} to resume full civic services.`,
-        `Public safety board urges immediate repairs across ${loc}.`,
-        `Drafting hall flagged broken masonry in ${loc}; patch every plot.`,
-        `Bring damaged buildings in ${loc} back into active service.`,
-      ],
+      templates: getAdvisorTemplates('repair', { loc }, locale),
     });
   }
 
@@ -97,14 +99,7 @@ const buildCandidates = (
       targetValue: 0,
       reward: Math.round(240 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Isolated plots in ${loc} lack main road access. Link every road network.`,
-        `Residents in ${loc} cannot reach avenues — connect stranded buildings.`,
-        `Delivery wagons stalled near ${loc}; extend roads to reconnect all lots.`,
-        `Clear the grid lock: link unconnected structures in ${loc} to the main hub.`,
-        `Road survey found stranded blocks in ${loc}. Build a connecting street.`,
-        `Tie every isolated lot in ${loc} back into the primary road grid.`,
-      ],
+      templates: getAdvisorTemplates('connectivity', { loc }, locale),
     });
   }
 
@@ -120,14 +115,7 @@ const buildCandidates = (
       targetValue: currentPark + addParks,
       reward: Math.round((180 + addParks * 60) * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Homes in ${loc} have no nearby park. Plant green space for families.`,
-        `Avenues around ${loc} need shade — zone ${addParks} new park(s) nearby.`,
-        `Neighbors in ${loc} are asking for pocket parks to walk their dogs.`,
-        `Green commission recommends ${addParks} cedar park(s) serving ${loc}.`,
-        `Give households in ${loc} room to breathe with fresh parkland.`,
-        `Civic petition from ${loc}: establish peaceful park benches close by.`,
-      ],
+      templates: getAdvisorTemplates('parks', { loc, count: addParks }, locale),
     });
   }
 
@@ -141,14 +129,7 @@ const buildCandidates = (
       targetValue: goalJoy,
       reward: Math.round(320 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Factory soot near ${loc} is hurting homes. Offset smog and lift joy to ${goalJoy}%.`,
-        `Buffer industrial haze around ${loc} with parks or services until morale hits ${goalJoy}%.`,
-        `Residents in ${loc} report smokestack odor; raise district happiness to ${goalJoy}%.`,
-        `Relocate noisy stacks or cheer ${loc} households back up to ${goalJoy}% joy.`,
-        `Environmental audit flagged ${loc} blocks — steady city joy at ${goalJoy}%.`,
-        `Clear the gloom hanging over ${loc} neighborhoods to reach ${goalJoy}% morale.`,
-      ],
+      templates: getAdvisorTemplates('pollution', { loc, target: goalJoy }, locale),
     });
   }
 
@@ -162,14 +143,7 @@ const buildCandidates = (
       targetValue: (counts[BuildingType.PowerPlant] || 0) + 1,
       reward: Math.round(360 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Blocks in ${loc} sit outside grid power coverage. Build a Power station.`,
-        `Engineers noted unpowered shops near ${loc}; add generation nearby.`,
-        `Extend electrical service into ${loc} to raise zone output.`,
-        `Steady voltage in ${loc} requires another neighborhood Power Plant.`,
-        `Keep lights burning cleanly across ${loc} with expanded power capacity.`,
-        `Power survey spotted dark blocks in ${loc} — construct a station within 5 tiles.`,
-      ],
+      templates: getAdvisorTemplates('service_power', { loc }, locale),
     });
   }
 
@@ -183,14 +157,7 @@ const buildCandidates = (
       targetValue: (counts[BuildingType.FireStation] || 0) + 1,
       reward: Math.round(420 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Buildings in ${loc} lack Fire coverage. Station a brigade nearby.`,
-        `Protect timber roofs in ${loc} with a new neighborhood Fire Station.`,
-        `Insurance board asks for firehouse coverage over ${loc}.`,
-        `Reduce fire hazard across ${loc} by adding a station within 4 tiles.`,
-        `Volunteers in ${loc} are ready — build them a Fire Station.`,
-        `Shield ${loc} avenues against outbreaks with an active Fire Station.`,
-      ],
+      templates: getAdvisorTemplates('service_fire', { loc }, locale),
     });
   }
 
@@ -204,14 +171,7 @@ const buildCandidates = (
       targetValue: (counts[BuildingType.School] || 0) + 1,
       reward: Math.round(440 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Families in ${loc} commute far for class. Build a neighborhood School.`,
-        `Education board highlights overcrowding gaps near ${loc}; open a School.`,
-        `Young citizens in ${loc} await local classrooms to speed town growth.`,
-        `Place a School covering ${loc} homes to brighten prospects.`,
-        `Parents across ${loc} petitioned town hall for an accessible School.`,
-        `Boost family attraction in ${loc} with a dedicated Schoolhouse.`,
-      ],
+      templates: getAdvisorTemplates('service_school', { loc }, locale),
     });
   }
 
@@ -225,14 +185,7 @@ const buildCandidates = (
       targetValue: (counts[BuildingType.PoliceStation] || 0) + 1,
       reward: Math.round(480 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Merchants in ${loc} request night patrols. Open a Police Station.`,
-        `Establish civic order across ${loc} avenues with precinct coverage.`,
-        `Commerce near ${loc} will flourish with local safety patrols.`,
-        `Place a Police precinct within 5 tiles of busy ${loc} avenues.`,
-        `Safety review points to patrol gaps around ${loc}.`,
-        `Give ${loc} neighborhoods dependable day-and-night policing.`,
-      ],
+      templates: getAdvisorTemplates('service_police', { loc }, locale),
     });
   }
 
@@ -246,14 +199,7 @@ const buildCandidates = (
       targetValue: (counts[BuildingType.Hospital] || 0) + 1,
       reward: Math.round(540 * scaleFactor),
       locationHint: loc,
-      templates: [
-        `Housing capacity in ${loc} is maxed out without a nearby Hospital.`,
-        `Open a medical clinic serving ${loc} to raise residential density.`,
-        `Health council prioritizes clinic access for households in ${loc}.`,
-        `Keep ${loc} citizens thriving with modern Hospital coverage.`,
-        `Doctors advise constructing a Hospital within 5 tiles of ${loc}.`,
-        `Expand medical care into ${loc} to support high-density living.`,
-      ],
+      templates: getAdvisorTemplates('service_hospital', { loc }, locale),
     });
   }
 
@@ -265,14 +211,7 @@ const buildCandidates = (
     buildingType: BuildingType.Commercial,
     targetValue: com + addCom,
     reward: Math.round((360 + addCom * 80) * scaleFactor),
-    templates: [
-      `Retail demand is rising — open ${addCom} more Commercial shopfront(s).`,
-      `Hungry commuters need corner stores; expand Commercial zoning by ${addCom}.`,
-      `Artisans want storefronts. Add ${addCom} shop(s) along busy avenues.`,
-      `Chamber of Commerce calls for ${addCom} new retail block(s) to circulate trade.`,
-      `Boost daily municipal revenue with ${addCom} fresh storefront build(s).`,
-      `Satisfy bustling avenue shoppers by zoning ${addCom} Commercial lot(s).`,
-    ],
+    templates: getAdvisorTemplates('commercial', { count: addCom }, locale),
   });
 
   const addRes = 2 + Math.min(3, stepBonus);
@@ -283,14 +222,7 @@ const buildCandidates = (
     buildingType: BuildingType.Residential,
     targetValue: res + addRes,
     reward: Math.round((340 + addRes * 60) * scaleFactor),
-    templates: [
-      `Jobs await workers — zone ${addRes} more Residential lot(s).`,
-      `Housing registry sees warm inquiries; add ${addRes} cozy House plot(s).`,
-      `Grow the tax base steadily with ${addRes} road-linked family home(s).`,
-      `Welcoming gates stand ready for ${addRes} additional residential block(s).`,
-      `Meet newcomer shelter demand by plating ${addRes} more houses.`,
-      `Keep workshops staffed by adding ${addRes} residential parcel(s).`,
-    ],
+    templates: getAdvisorTemplates('residential', { count: addRes }, locale),
   });
 
   const addInd = 1 + Math.min(2, Math.floor(completedCount / 4));
@@ -301,14 +233,7 @@ const buildCandidates = (
     buildingType: BuildingType.Industrial,
     targetValue: ind + addInd,
     reward: Math.round((400 + addInd * 90) * scaleFactor),
-    templates: [
-      `Shops need wholesale freight — site ${addInd} Factory lot(s) away from homes.`,
-      `Strengthen the supply chain with ${addInd} properly buffered Factory unit(s).`,
-      `Manufacturing demand calls for ${addInd} more clean-spaced Industrial plot(s).`,
-      `Export goods from the harbor by opening ${addInd} workshop(s) well clear of cottages.`,
-      `Diversify city revenues with ${addInd} additional Industrial enterprise(s).`,
-      `Meet merchant wholesale orders through ${addInd} new factory floor(s).`,
-    ],
+    templates: getAdvisorTemplates('industrial', { count: addInd }, locale),
   });
 
   const targetPop = roundTo(stats.population * 1.35 + 45 + completedCount * 20, 25);
@@ -318,14 +243,7 @@ const buildCandidates = (
     targetType: 'population',
     targetValue: targetPop,
     reward: Math.round(450 * scaleFactor),
-    templates: [
-      `Expand housing and services to reach ${targetPop.toLocaleString()} citizens.`,
-      `Census office aims for ${targetPop.toLocaleString()} island inhabitants this term.`,
-      `Grow CityVerse steadily until population clears ${targetPop.toLocaleString()}.`,
-      `Attract new households across town to cross ${targetPop.toLocaleString()} residents.`,
-      `Balanced jobs and parks will welcome ${targetPop.toLocaleString()} citizens.`,
-      `Steer civic expansion past the ${targetPop.toLocaleString()}-citizen mark.`,
-    ],
+    templates: getAdvisorTemplates('population', { target: targetPop }, locale),
   });
 
   const targetMoney = roundTo(Math.max(stats.money, 500) * 1.25 + 400 + completedCount * 150, 250);
@@ -335,14 +253,7 @@ const buildCandidates = (
     targetType: 'money',
     targetValue: targetMoney,
     reward: Math.round(350 * scaleFactor),
-    templates: [
-      `Maintain a healthy surplus and grow treasury reserves to $${targetMoney.toLocaleString()}.`,
-      `Comptroller seeks $${targetMoney.toLocaleString()} in reserves for civic projects.`,
-      `Balance taxes and upkeep cleanly until the vault holds $${targetMoney.toLocaleString()}.`,
-      `Build fiscal resilience — reach a $${targetMoney.toLocaleString()} municipal balance.`,
-      `Keep trade moving smoothly until treasury hits $${targetMoney.toLocaleString()}.`,
-      `Set aside $${targetMoney.toLocaleString()} in municipal capital before expanding further.`,
-    ],
+    templates: getAdvisorTemplates('money', { target: targetMoney }, locale),
   });
 
   const targetHap = Math.min(96, Math.max(70, Math.round(stats.happiness / 5) * 5 + 10));
@@ -352,14 +263,7 @@ const buildCandidates = (
     targetType: 'happiness',
     targetValue: targetHap,
     reward: Math.round(330 * scaleFactor),
-    templates: [
-      `Delight citizens across the island and lift overall morale to ${targetHap}%.`,
-      `Balance parks, gentle taxes, and services to reach ${targetHap}% joy.`,
-      `Neighborhood satisfaction gauge targets ${targetHap}% city happiness.`,
-      `Tune civic harmony upward until happiness stands at ${targetHap}%.`,
-      `Give residents quiet green spaces and fair taxes for ${targetHap}% approval.`,
-      `Raise municipal goodwill across all blocks to ${targetHap}%.`,
-    ],
+    templates: getAdvisorTemplates('happiness', { target: targetHap }, locale),
   });
 
   return list;
@@ -370,11 +274,12 @@ export const generateCityGoal = (
   grid: Grid,
   history?: AdvisorHistory,
   rng: () => number = Math.random,
+  locale: Locale = loadLocale(),
 ): CityGoal => {
   const hist = history ?? createInitialAdvisorHistory();
   const chainStep = hist.completedCount + 1;
   const analysis = analyzeCityGrid(grid, stats);
-  const all = buildCandidates(stats, analysis, chainStep);
+  const all = buildCandidates(stats, analysis, chainStep, locale);
 
   const nonRepeatingCat = all.filter((c) => c.category !== hist.lastCategory);
   const catPool = nonRepeatingCat.length > 0 ? nonRepeatingCat : all;
@@ -397,7 +302,11 @@ export const generateCityGoal = (
   const description =
     unusedTemplates.length > 0
       ? unusedTemplates[Math.floor(rng() * unusedTemplates.length)]
-      : `${selected.templates[Math.floor(rng() * selected.templates.length)]} (Directive #${chainStep})`;
+      : formatAdvisorDirective(
+          selected.templates[Math.floor(rng() * selected.templates.length)],
+          chainStep,
+          locale,
+        );
 
   return {
     description,
@@ -417,18 +326,14 @@ export const generateNewsEvent = (
   grid?: Grid,
   recentTexts: string[] = [],
   rng: () => number = Math.random,
+  locale: Locale = loadLocale(),
 ): NewsItem => {
   if (!grid) {
-    const pool: { text: string; type: NewsItem['type'] }[] = [
-      { text: `Day ${stats.day}: local bakery reports record queues.`, type: 'positive' },
-      { text: `${Math.floor(stats.population).toLocaleString()} residents and counting, says city hall.`, type: 'positive' },
-      { text: `Treasury stands at $${Math.floor(stats.money).toLocaleString()}.`, type: 'neutral' },
-      { text: `Council debates the color of new paper tramway stops.`, type: 'neutral' },
-    ];
+    const pool = getFallbackNewsPool(stats.day, stats.population, stats.money, locale);
     const picked = pickUniqueTemplate(pool.map((p) => p.text), recentTexts, rng);
     const match = pool.find((p) => p.text === picked) ?? pool[0];
     return { id: `${Date.now()}.${Math.floor(rng() * 1e6)}`, text: match.text, type: match.type };
   }
   const analysis = analyzeCityGrid(grid, stats);
-  return buildAmbientHeadline(stats, analysis, recentTexts, rng);
+  return buildAmbientHeadline(stats, analysis, recentTexts, rng, locale);
 };
